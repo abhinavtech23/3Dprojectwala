@@ -111,6 +111,7 @@ h1, h2, h3, h4, h5 {
   line-height: 1.1;
   margin-bottom: 1.5rem;
   text-transform: uppercase;
+  max-width: 55vw;
 }
 
 .hero-title span {
@@ -125,7 +126,7 @@ h1, h2, h3, h4, h5 {
 .hero-subtitle {
   font-size: clamp(1rem, 2vw, 1.25rem);
   color: var(--text-muted);
-  max-width: 500px;
+  max-width: 45vw;
   line-height: 1.6;
   font-weight: 300;
   margin-bottom: 3rem;
@@ -187,7 +188,7 @@ h1, h2, h3, h4, h5 {
 .scroll-indicator {
   position: absolute;
   bottom: 2rem;
-  left: 50%;
+  left: 20%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -239,8 +240,8 @@ h1, h2, h3, h4, h5 {
   margin-bottom: 3rem;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+  text-align: left;
 }
 
 .section-badge {
@@ -262,6 +263,7 @@ h1, h2, h3, h4, h5 {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 1.5rem;
   width: 100%;
+  max-width: 55vw;
 }
 
 .service-card {
@@ -384,6 +386,7 @@ h1, h2, h3, h4, h5 {
   font-size: 1.25rem;
   background: -webkit-linear-gradient(0deg, var(--accent-gold), var(--glow-cyan));
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   text-transform: uppercase;
   text-align: center;
@@ -411,11 +414,13 @@ h1, h2, h3, h4, h5 {
 
   .hero-title {
     font-size: clamp(2.5rem, 10vw, 3.5rem);
+    max-width: 100%;
   }
 
   .hero-subtitle {
     font-size: 0.95rem;
     margin-bottom: 2.5rem;
+    max-width: 100%;
   }
 
   .cta-button {
@@ -432,9 +437,14 @@ h1, h2, h3, h4, h5 {
     font-size: 0.75rem;
   }
 
+    .section-header {
+    align-items: center;
+    text-align: center;
+  }
   .services-grid {
     grid-template-columns: 1fr;
     gap: 1rem;
+    max-width: 100%;
   }
 
   .service-card {

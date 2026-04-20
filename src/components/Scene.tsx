@@ -1,40 +1,46 @@
 import { useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { Environment, Grid } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import * as THREE from 'three';
 
-import CoreAssembly from './CoreAssembly';
-import FloatingParts from './FloatingParts';
+import RobotAssembly from './RobotAssembly';
 
 // A slow moving, warping grid for the background
 const MagneticGrid = ({ scrollY }: { scrollY: number }) => {
-  const gridRef = useRef<THREE.Group>(null);
-  const { clock } = useThree();
+  const tiltGroupRef = useRef<THREE.Group>(null);
+  const spinGroupRef = useRef<THREE.Group>(null);
 
-  useFrame(() => {
-    if (gridRef.current) {
-      // Very slow rotation
-      gridRef.current.rotation.z = clock.getElapsedTime() * 0.02;
-      // Parallax effect based on scroll
+  useFrame((state, delta) => {
+    // Smooth spin around local Y axis (turntable effect)
+    if (spinGroupRef.current) {
+      spinGroupRef.current.rotation.y = state.clock.getElapsedTime() * 0.03;
+    }
+    
+    // Parallax effect based on scroll (only moving the tilted rig)
+    if (tiltGroupRef.current) {
       const targetZ = -20 + scrollY * 0.01;
-      gridRef.current.position.z = THREE.MathUtils.damp(gridRef.current.position.z, targetZ, 4, 0.01);
+      tiltGroupRef.current.position.z = THREE.MathUtils.damp(tiltGroupRef.current.position.z, targetZ, 4, delta);
     }
   });
 
   return (
-    <group ref={gridRef} position={[0, -10, -20]} rotation={[Math.PI / 2.5, 0, 0]}>
-      <Grid 
-        args={[100, 100]} 
-        cellSize={1} 
-        cellThickness={1} 
-        cellColor="#00F2FF" 
-        sectionSize={5} 
-        sectionThickness={1.5} 
-        sectionColor="#FFB800"
-        fadeDistance={40} 
-        fadeStrength={1.5}
-      />
+    <group ref={tiltGroupRef} position={[0, -10, -20]} rotation={[Math.PI / 2.5, 0, 0]}>
+      <group ref={spinGroupRef}>
+        <Grid 
+          infiniteGrid
+          frustumCulled={false}
+          args={[500, 500]} 
+          cellSize={1} 
+          cellThickness={1} 
+          cellColor="#00F2FF" 
+          sectionSize={5} 
+          sectionThickness={1.5} 
+          sectionColor="#FFB800"
+          fadeDistance={40} 
+          fadeStrength={1.5}
+        />
+      </group>
     </group>
   );
 };
@@ -58,17 +64,15 @@ export default function Scene({ scrollY }: { scrollY: number }) {
       <Environment preset="city" /* Provides high-end reflections for glass & metal */ />
 
       {/* Main Object Assembly */}
-      <CoreAssembly scrollY={scrollY} />
-      
-      {/* Floating Exploded Debris */}
-      <FloatingParts scrollY={scrollY} />
+      <RobotAssembly scrollY={scrollY} />
 
       {/* Background Grid */}
       <MagneticGrid scrollY={scrollY} />
 
       {/* High Definition Post Processing (Crisp & Clean) */}
       <EffectComposer>
-        <Bloom luminanceThreshold={1.2} mipmapBlur intensity={1.5} />
+        {/* Greatly reduced bloom for realism */}
+        <Bloom luminanceThreshold={2.5} mipmapBlur intensity={0.4} />
       </EffectComposer>
     </Canvas>
   );

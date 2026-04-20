@@ -1,45 +1,50 @@
-import { useRef, useMemo } from 'react';
+import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Float, Cylinder, RoundedBox } from '@react-three/drei';
+import { Float, Cylinder, Box, RoundedBox, Cone } from '@react-three/drei';
 import * as THREE from 'three';
 
 // Premium Material Library
 const materials = {
-  // Frosted Glass (70% opacity, high transmission)
-  glass: new THREE.MeshPhysicalMaterial({
-    color: '#ffffff',
-    metalness: 0.1,
-    roughness: 0.1,
-    transmission: 0.9,
-    ior: 1.5,
-    thickness: 0.5,
-    transparent: true,
-    opacity: 0.7,
+  aluminumExtrusion: new THREE.MeshStandardMaterial({
+    color: '#1a1d21', // Dark matte anodized aluminum Profile
+    metalness: 0.8,
+    roughness: 0.5,
   }),
-  // Brushed Anodized Aluminum
-  aluminum: new THREE.MeshStandardMaterial({
-    color: '#a0a5aa',
+  stepperMotor: new THREE.MeshStandardMaterial({
+    color: '#8b8e91', // Silver motor casing
     metalness: 0.9,
-    roughness: 0.4,
+    roughness: 0.3,
   }),
-  // Dark Matte Carbon 
-  carbon: new THREE.MeshStandardMaterial({
-    color: '#111',
-    metalness: 0.5,
-    roughness: 0.8,
+  linearRod: new THREE.MeshStandardMaterial({
+    color: '#e8e9ea', // Very shiny chrome steel
+    metalness: 1.0,
+    roughness: 0.1,
   }),
-  // Electric Cyan Glow
+  printBed: new THREE.MeshStandardMaterial({
+    color: '#ffc107', // PEI Gold textured plate
+    metalness: 0.7,
+    roughness: 0.6, // Textured surface
+  }),
+  hotendSocks: new THREE.MeshStandardMaterial({
+    color: '#0055ff', // Blue silicone sock
+    metalness: 0.1,
+    roughness: 0.9,
+  }),
+  nozzleBrass: new THREE.MeshStandardMaterial({
+    color: '#b5a642', // Brass
+    metalness: 0.9,
+    roughness: 0.2,
+  }),
+  fanPlastic: new THREE.MeshStandardMaterial({
+    color: '#111111', 
+    metalness: 0.2,
+    roughness: 0.7,
+  }),
   cyanGlow: new THREE.MeshStandardMaterial({
     color: '#00F2FF',
     emissive: '#00F2FF',
-    emissiveIntensity: 4,
-    toneMapped: false, // Ensures postprocessing bloom picks it up
-  }),
-  // Gold Accent
-  gold: new THREE.MeshStandardMaterial({
-    color: '#FFB800',
-    metalness: 1,
-    roughness: 0.2,
+    emissiveIntensity: 2, // Subdued glow
+    toneMapped: false, 
   })
 };
 
@@ -47,67 +52,57 @@ export default function CoreAssembly({ scrollY }: { scrollY: number }) {
   const groupRef = useRef<THREE.Group>(null);
   const targetRotation = useRef(new THREE.Vector2(0, 0));
 
-  // Refs for individual parts
-  const bedRef = useRef<THREE.Mesh>(null);
-  const backPanelRef = useRef<THREE.Mesh>(null);
-  const xAxisRef = useRef<THREE.Group>(null);
-  const leftBracketRef = useRef<THREE.Mesh>(null);
-  const rightBracketRef = useRef<THREE.Mesh>(null);
-  const extruderRef = useRef<THREE.Group>(null);
+  // Sequence refs
+  const frameRef = useRef<THREE.Group>(null);
+  const bedRef = useRef<THREE.Group>(null);
+  const gantryRef = useRef<THREE.Group>(null);
+  const toolheadRef = useRef<THREE.Group>(null);
 
-  const startQuatMap = useMemo(() => {
-    return {
-      bed: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0)),
-      xAxis: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)),
-    }
-  }, []);
-
+  // Initial positions
+  const startY = 8;
+  
   useFrame((state) => {
-    const progress = Math.min(1, Math.max(0, scrollY / 800));
+    // Scroll milestones mapping based on ~800 scroll limit for hero
+    const p1 = Math.min(1, Math.max(0, scrollY / 250));
+    const p2 = Math.min(1, Math.max(0, (scrollY - 200) / 200));
+    const p3 = Math.min(1, Math.max(0, (scrollY - 400) / 250));
+    const p4 = Math.min(1, Math.max(0, (scrollY - 600) / 200));
     
-    // Easing for smoother snap
-    const easeProgress = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+    // Easing functions
+    const ease1 = p1 < 0.5 ? 2 * p1 * p1 : 1 - Math.pow(-2 * p1 + 2, 2) / 2;
+    const ease2 = p2 < 0.5 ? 2 * p2 * p2 : 1 - Math.pow(-2 * p2 + 2, 2) / 2;
+    const ease3 = p3 < 0.5 ? 2 * p3 * p3 : 1 - Math.pow(-2 * p3 + 2, 2) / 2;
+    const ease4 = p4 < 0.5 ? 2 * p4 * p4 : 1 - Math.pow(-2 * p4 + 2, 2) / 2;
 
+    if (frameRef.current) {
+      frameRef.current.position.y = THREE.MathUtils.lerp(-startY, 0, ease1);
+    }
+    
     if (bedRef.current) {
-      bedRef.current.position.lerpVectors(new THREE.Vector3(0, 0, 2), new THREE.Vector3(0, -2, 0.5), easeProgress);
-      const qEnd = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
-      bedRef.current.quaternion.slerpQuaternions(startQuatMap.bed, qEnd, easeProgress);
+      bedRef.current.position.y = THREE.MathUtils.lerp(-startY, 0, ease2);
     }
     
-    if (backPanelRef.current) {
-      backPanelRef.current.position.lerpVectors(new THREE.Vector3(0, 0, -2), new THREE.Vector3(0, 0, -0.5), easeProgress);
+    if (gantryRef.current) {
+      gantryRef.current.position.y = THREE.MathUtils.lerp(startY, 0, ease3);
     }
     
-    if (leftBracketRef.current) {
-      leftBracketRef.current.position.lerpVectors(new THREE.Vector3(-2.5, 0, 0), new THREE.Vector3(-1.8, 0.5, -0.5), easeProgress);
-    }
-    
-    if (rightBracketRef.current) {
-      rightBracketRef.current.position.lerpVectors(new THREE.Vector3(2.5, 0, 0), new THREE.Vector3(1.8, 0.5, -0.5), easeProgress);
-    }
-    
-    if (xAxisRef.current) {
-      xAxisRef.current.position.lerpVectors(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1.5, -0.5), easeProgress);
-      const qEnd = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
-      xAxisRef.current.quaternion.slerpQuaternions(startQuatMap.xAxis, qEnd, easeProgress);
-    }
-    
-    if (extruderRef.current) {
-      extruderRef.current.position.lerpVectors(new THREE.Vector3(0, -2.5, 1), new THREE.Vector3(0, 1.5, 0.2), easeProgress);
+    if (toolheadRef.current) {
+      toolheadRef.current.position.y = THREE.MathUtils.lerp(startY, 0, ease4);
+      // Toolhead also slides in horizontally for a final snapping satisfying motion
+      toolheadRef.current.position.x = THREE.MathUtils.lerp(-4, 0, ease4);
     }
 
     if (groupRef.current) {
-      const mx = (state.pointer.x * Math.PI) / 6;
-      const my = (state.pointer.y * Math.PI) / 6;
+      const mx = (state.pointer.x * Math.PI) / 8;
+      const my = (state.pointer.y * Math.PI) / 8;
       
-      const interactionScale = 1 - (easeProgress * 0.7);
+      const interactionScale = 1 - (ease4 * 0.5);
       targetRotation.current.x = THREE.MathUtils.damp(targetRotation.current.x, my * interactionScale, 4, 0.01);
       targetRotation.current.y = THREE.MathUtils.damp(targetRotation.current.y, mx * interactionScale, 4, 0.01);
 
-      groupRef.current.rotation.x = targetRotation.current.x;
+      groupRef.current.rotation.x = targetRotation.current.x + 0.3; // Tilt down
       
-      // Add a base rotation so we can see the printer from a nice angle when assembled
-      const baseRotY = easeProgress * (-Math.PI / 4);
+      const baseRotY = ease4 * (-Math.PI / 4.5); // Final hero rotation
       groupRef.current.rotation.y = baseRotY + targetRotation.current.y;
 
       const targetZ = scrollY * 0.005;
@@ -115,34 +110,85 @@ export default function CoreAssembly({ scrollY }: { scrollY: number }) {
     }
   });
 
+  // Printer dimensions
+  const s = 4; // Frame size
+
   return (
     <group ref={groupRef}>
-      <Float speed={2} rotationIntensity={0.2} floatIntensity={1.5}>
-        <group position={[0, 0, 0]}>
+      <Float speed={1.5} rotationIntensity={0.1} floatIntensity={0.8}>
+        <group position={[0, -0.5, 0]} scale={0.7}>
           
-          {/* Main X-Axis Gantry */}
-          <group ref={xAxisRef}>
-            <Cylinder args={[1.5, 1.5, 3, 32]} material={materials.aluminum} />
-            <Cylinder args={[1.6, 1.6, 0.5, 32]} position={[0, -1, 0]} material={materials.carbon} />
-            <Cylinder args={[1.65, 1.65, 0.1, 32]} position={[0, 0.5, 0]} material={materials.cyanGlow} />
-            <Cylinder args={[1.65, 1.65, 0.1, 32]} position={[0, -0.5, 0]} material={materials.cyanGlow} />
+          {/* Main Frame (Aluminum Extrusions) */}
+          <group ref={frameRef}>
+            {/* Vertical pillars */}
+            <Box args={[0.2, s, 0.2]} position={[-s/2, 0, -s/2]} material={materials.aluminumExtrusion} castShadow />
+            <Box args={[0.2, s, 0.2]} position={[s/2, 0, -s/2]} material={materials.aluminumExtrusion} castShadow />
+            <Box args={[0.2, s, 0.2]} position={[-s/2, 0, s/2]} material={materials.aluminumExtrusion} castShadow />
+            <Box args={[0.2, s, 0.2]} position={[s/2, 0, s/2]} material={materials.aluminumExtrusion} castShadow />
+            
+            {/* Bottom Square */}
+            <Box args={[s+0.2, 0.2, 0.2]} position={[0, -s/2, -s/2]} material={materials.aluminumExtrusion} receiveShadow />
+            <Box args={[s+0.2, 0.2, 0.2]} position={[0, -s/2, s/2]} material={materials.aluminumExtrusion} receiveShadow />
+            <Box args={[0.2, 0.2, s-0.2]} position={[-s/2, -s/2, 0]} material={materials.aluminumExtrusion} receiveShadow />
+            <Box args={[0.2, 0.2, s-0.2]} position={[s/2, -s/2, 0]} material={materials.aluminumExtrusion} receiveShadow />
+            
+            {/* Top Square */}
+            <Box args={[s+0.2, 0.2, 0.2]} position={[0, s/2, -s/2]} material={materials.aluminumExtrusion} />
+            <Box args={[s+0.2, 0.2, 0.2]} position={[0, s/2, s/2]} material={materials.aluminumExtrusion} />
+            <Box args={[0.2, 0.2, s-0.2]} position={[-s/2, s/2, 0]} material={materials.aluminumExtrusion} />
+            <Box args={[0.2, 0.2, s-0.2]} position={[s/2, s/2, 0]} material={materials.aluminumExtrusion} />
+
+            {/* Stepper Motors for Z */}
+            <Cylinder args={[0.3, 0.3, 0.5, 16]} position={[0, -s/2+0.35, -s/2+0.3]} material={materials.stepperMotor} />
           </group>
 
-          {/* Extruder Assembly */}
-          <group ref={extruderRef}>
-            <Cylinder args={[0.8, 0.2, 1.5, 32]} material={materials.gold} castShadow />
-            <Cylinder args={[0.05, 0.05, 10, 16]} position={[0, -5, 0]} material={materials.cyanGlow} />
+          {/* Heated Bed Assembly */}
+          <group ref={bedRef}>
+            {/* Base mount */}
+            <Box args={[s-0.5, 0.2, s-0.5]} position={[0, -1, 0]} material={materials.fanPlastic} receiveShadow />
+            {/* Magnetic PEI Sheet */}
+            <RoundedBox args={[s-0.5, 0.05, s-0.5]} position={[0, -0.85, 0]} radius={0.02} material={materials.printBed} receiveShadow />
+            {/* Z-Axis Lead Screws */}
+            <Cylinder args={[0.05, 0.05, s]} position={[0, 0, -s/2+0.3]} material={materials.linearRod} />
           </group>
 
-          {/* Print Bed (Front Glass) */}
-          <RoundedBox ref={bedRef as any} args={[3.2, 3.2, 0.2]} radius={0.1} material={materials.glass} castShadow receiveShadow />
+          {/* CoreXY Gantry (Rods across the top) */}
+          <group ref={gantryRef}>
+            {/* Left and Right Y Rails */}
+            <Cylinder args={[0.06, 0.06, s-0.4]} rotation={[Math.PI/2, 0, 0]} position={[-s/2+0.3, s/2-0.5, 0]} material={materials.linearRod} castShadow />
+            <Cylinder args={[0.06, 0.06, s-0.4]} rotation={[Math.PI/2, 0, 0]} position={[s/2-0.3, s/2-0.5, 0]} material={materials.linearRod} castShadow />
+            
+            {/* The single X Rail that slides along Y */}
+            <group position={[0, 0, 0]}>
+              <Cylinder args={[0.06, 0.06, s-0.4]} rotation={[0, 0, Math.PI/2]} position={[0, s/2-0.4, 0]} material={materials.linearRod} castShadow />
+              
+              {/* CoreXY Belts Base */}
+              <Box args={[0.3, 0.3, s-0.4]} position={[-s/2+0.3, s/2-0.5, 0]} material={materials.fanPlastic} />
+              <Box args={[0.3, 0.3, s-0.4]} position={[s/2-0.3, s/2-0.5, 0]} material={materials.fanPlastic} />
+            </group>
+          </group>
 
-          {/* Back Panel (Back Glass) */}
-          <RoundedBox ref={backPanelRef as any} args={[4, 4, 0.2]} radius={0.1} material={materials.glass} />
-          
-          {/* Z-Axis Brackets */}
-          <RoundedBox ref={leftBracketRef as any} args={[0.5, 5, 1.8]} radius={0.1} material={materials.aluminum} />
-          <RoundedBox ref={rightBracketRef as any} args={[0.5, 5, 1.8]} radius={0.1} material={materials.aluminum} />
+          {/* Extruder Toolhead */}
+          <group ref={toolheadRef} position={[0, s/2-0.4, 0]}>
+            {/* Main Carriage block */}
+            <Box args={[0.6, 0.6, 0.5]} position={[0, 0, 0.3]} material={materials.fanPlastic} castShadow />
+            
+            {/* Hotend and Silicone Sock */}
+            <Box args={[0.2, 0.2, 0.2]} position={[0, -0.4, 0.4]} material={materials.hotendSocks} />
+            <Cone args={[0.05, 0.1, 16]} position={[0, -0.55, 0.4]} rotation={[Math.PI, 0, 0]} material={materials.nozzleBrass} />
+            
+            {/* Heatsink / Extruder Motor */}
+            <Cylinder args={[0.2, 0.2, 0.4]} position={[0, 0.2, 0.3]} rotation={[Math.PI/2, 0, 0]} material={materials.stepperMotor} />
+            
+            {/* Status LED / ABL Sensor Glow */}
+            <Cylinder args={[0.05, 0.05, 0.1]} position={[-0.2, -0.3, 0.5]} rotation={[Math.PI/2, 0, 0]} material={materials.cyanGlow} />
+
+            {/* Faint strip of filament entering top */}
+            <mesh position={[0, 1.2, 0.3]}>
+              <cylinderGeometry args={[0.02, 0.02, 2.0]} />
+              <meshStandardMaterial color="#ffffff" opacity={0.5} transparent />
+            </mesh>
+          </group>
 
         </group>
       </Float>
